@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import express from "express";
+import path from "path";
 import mongoose from "mongoose";
 import cors from "cors";
 import Turno from "./models/Turno.js";
@@ -9,6 +10,13 @@ import Turno from "./models/Turno.js";
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Servir frontend estático
+app.use(express.static(path.join(process.cwd(), "public")));
+
+app.get("/", (req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "index.html"));
+});
 
 // 🔗 Conexión a MongoDB usando Atlas (lee MONGODB_URI desde .env)
 const uri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/turnos";
@@ -39,6 +47,23 @@ app.post("/turnos", async (req, res) => {
 app.get("/turnos", async (req, res) => {
   const turnos = await Turno.find();
   res.json(turnos);
+});
+
+// 📌 Actualizar turno
+app.put("/turnos/:id", async (req, res) => {
+  const id = req.params.id;
+  const datos = req.body;
+
+  const turnoActualizado = await Turno.findByIdAndUpdate(id, datos, {
+    new: true,
+    runValidators: true,
+  });
+
+  if (!turnoActualizado) {
+    return res.status(404).json({ mensaje: "Turno no encontrado" });
+  }
+
+  res.json(turnoActualizado);
 });
 
 // 📌 Eliminar turno

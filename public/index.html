@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Turnos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Gestión de Turnos</h1>
+      <p>Administra pacientes, fechas y descripciones con una interfaz clara y responsiva.</p>
+    </header>
+
+    <section aria-labelledby="crear-turno">
+      <h2 id="crear-turno">Crear / Editar Turno</h2>
+      <form id="form">
+        <input type="hidden" id="turno-id" value="">
+        <input type="text" id="nombre" placeholder="Nombre" required autocomplete="off">
+        <input type="date" id="fecha" required>
+        <textarea id="descripcion" placeholder="Descripción (opcional)"></textarea>
+        <div class="form-buttons">
+          <button type="submit" id="submit-btn">Agregar Turno</button>
+          <button type="button" id="cancel-btn" class="action-btn" style="display:none;">Cancelar Edición</button>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="lista-turnos">
+      <h2 id="lista-turnos">Lista de Turnos</h2>
+      <ul id="lista" class="list-wrap"></ul>
+    </section>
+  </main>
+
+  <script>
+    const API = "http://localhost:3000/turnos";
+
+    const form = document.getElementById("form");
+    const nombreInput = document.getElementById("nombre");
+    const fechaInput = document.getElementById("fecha");
+    const descripcionInput = document.getElementById("descripcion");
+    const turnoIdInput = document.getElementById("turno-id");
+    const submitBtn = document.getElementById("submit-btn");
+    const cancelBtn = document.getElementById("cancel-btn");
+    const sectionTitle = document.getElementById("crear-turno");
+
+    async function cargar() {
+      try {
+        const res = await fetch(API);
+        const data = await res.json();
+
+        const lista = document.getElementById("lista");
+        lista.innerHTML = "";
+
+        data.forEach(t => {
+          const li = document.createElement("li");
+          li.className = "turno-item";
+
+          const fecha = new Date(t.fecha).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+          li.innerHTML = `
+            <div class="item-details">
+              <p class="item-title">${t.nombre}</p>
+              <p class="item-meta">${fecha} ${t.descripcion ? "- " + t.descripcion : ""}</p>
+            </div>
+            <div class="item-actions">
+              <button class="action-btn action-btn-danger" onclick="eliminar('${t._id}')">Eliminar</button>
+              <button class="action-btn" onclick="iniciarEdicion('${t._id}', '${t.nombre.replace(/'/g, "\\'")}', '${t.fecha}', '${(t.descripcion || "").replace(/'/g, "\\'")}')">Editar</button>
+            </div>
+          `;
+
+          lista.appendChild(li);
+        });
+      } catch (err) {
+        console.error("Error al cargar turnos", err);
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const nombre = nombreInput.value.trim();
+      const fecha = fechaInput.value;
+      const descripcion = descripcionInput.value.trim();
+      const id = turnoIdInput.value;
+
+      if (!nombre || !fecha) return;
+
+      if (id) {
+        await fetch(`${API}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre, fecha, descripcion })
+        });
+      } else {
+        await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre, fecha, descripcion })
+        });
+      }
+
+      resetForm();
+      cargar();
+    });
+
+    cancelBtn.addEventListener("click", () => {
+      resetForm();
+    });
+
+    async function eliminar(id) {
+      const confirmacion = confirm("¿Eliminar este turno?");
+      if (!confirmacion) return;
+
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      cargar();
+    }
+
+    function iniciarEdicion(id, nombre, fecha, descripcion) {
+      turnoIdInput.value = id;
+      nombreInput.value = nombre;
+      fechaInput.value = fecha.split("T")[0];
+      descripcionInput.value = descripcion || "";
+
+      submitBtn.textContent = "Guardar cambios";
+      cancelBtn.style.display = "inline-block";
+      sectionTitle.textContent = "Editar Turno";
+    }
+
+    function resetForm() {
+      turnoIdInput.value = "";
+      nombreInput.value = "";
+      fechaInput.value = "";
+      descripcionInput.value = "";
+
+      submitBtn.textContent = "Agregar Turno";
+      cancelBtn.style.display = "none";
+      sectionTitle.textContent = "Crear / Editar Turno";
+    }
+
+    window.iniciarEdicion = iniciarEdicion;
+    window.eliminar = eliminar;
+
+    cargar();
+  </script>
+</body>
+</html>
